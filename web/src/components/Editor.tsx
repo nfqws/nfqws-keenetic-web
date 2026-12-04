@@ -15,12 +15,12 @@ import type { FilenamesRequest } from '@/api/schema';
 
 import { useTranslation } from '@/hooks/useTranslation';
 
+import { codeMirrorLangList } from '@/utils/codeMirrorLangList';
 import { codeMirrorLangLog } from '@/utils/codeMirrorLangLog';
 import {
   codeMirrorLangNfqws,
   codeMirrorLangNfqwsArgs,
 } from '@/utils/codeMirrorLangNfqws';
-import { codeMirrorLangList } from '@/utils/codeMirrorLangList';
 
 const historyCompartment = new Compartment();
 
@@ -53,7 +53,7 @@ export const Editor = ({
   const [changed, setChanged] = useState(false);
 
   const extensions = useMemo(() => {
-    const result = [historyCompartment.of([])];
+    const result = [historyCompartment.of(history())];
 
     if (onSave) {
       result.push(
@@ -133,13 +133,15 @@ export const Editor = ({
   }, [editorView]);
 
   useEffect(() => {
+    // Argument editors are controlled: typing must not reset undo history.
+    if (type === 'arg') return;
     editorView?.dispatch({
       effects: historyCompartment.reconfigure([]),
     });
     editorView?.dispatch({
       effects: historyCompartment.reconfigure([history()]),
     });
-  }, [value, editorView]);
+  }, [value, editorView, type]);
 
   return (
     <Box
@@ -185,7 +187,7 @@ export const Editor = ({
         basicSetup={{
           lineNumbers: true,
           foldGutter: true,
-          history: false, // enabled in extensions
+          history: false, // provided by historyCompartment
           historyKeymap: true,
         }}
         extensions={extensions}
