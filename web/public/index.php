@@ -12,6 +12,7 @@ const LOGS_DIR = '/var/log';
 const LUA_DIR = '/etc/nfqws2/lua';
 
 require_once __DIR__ . '/strategies.php';
+require_once __DIR__ . '/packages.php';
 
 function normalizeString(string $s): string
 {
@@ -324,41 +325,6 @@ function nfqwsInstalledVersion(): string
   return file_exists('/usr/bin/apk') ? nfqwsInstalledVersionApk() : nfqwsInstalledVersionOpkg();
 }
 
-function opkgUpgradeAction(): array
-{
-  $output = null;
-  $retval = null;
-  if (NFQWS2) {
-    exec("opkg update && opkg upgrade nfqws2-keenetic nfqws-keenetic-web", $output, $retval);
-  } else {
-    exec("opkg update && opkg upgrade nfqws-keenetic nfqws-keenetic-web", $output, $retval);
-  }
-  if (empty($output)) {
-    $output[] = 'Nothing to update';
-  }
-  return array('output' => $output, 'status' => $retval);
-}
-
-function apkUpgradeAction(): array
-{
-  $output = null;
-  $retval = null;
-  if (NFQWS2) {
-    exec("apk -U upgrade nfqws2-keenetic nfqws-keenetic-web", $output, $retval);
-  } else {
-    exec("apk -U upgrade nfqws-keenetic nfqws-keenetic-web", $output, $retval);
-  }
-  if (empty($output)) {
-    $output[] = 'Nothing to update';
-  }
-  return array('output' => $output, 'status' => $retval);
-}
-
-function upgradeAction(): array
-{
-  return file_exists('/usr/bin/apk') ? apkUpgradeAction() : opkgUpgradeAction();
-}
-
 function authenticate($username, $password): bool
 {
   $passwdFile = ROOT_DIR . '/etc/passwd';
@@ -413,6 +379,7 @@ function main(): void
     'filesave' => array('filename', 'content'),
     'fileremove' => array('filename'),
     'check' => array('url'),
+    'install' => array('package', 'version'),
   );
   foreach ($requiredParams[$_POST['cmd']] ?? array() as $param) {
     if (!is_string($_POST[$param] ?? null)) {
@@ -463,8 +430,8 @@ function main(): void
       $response = nfqwsServiceAction($_POST['cmd']);
       break;
 
-    case 'upgrade':
-      $response = upgradeAction();
+    case 'install':
+      $response = installPackageAction($_POST['package'], $_POST['version']);
       break;
 
     case 'login':

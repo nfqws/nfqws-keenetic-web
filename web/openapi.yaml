@@ -64,6 +64,7 @@ components:
         - $ref: '#/components/schemas/FileSaveRequest'
         - $ref: '#/components/schemas/FileRemoveRequest'
         - $ref: '#/components/schemas/ServiceActionRequest'
+        - $ref: '#/components/schemas/InstallPackageRequest'
         - $ref: '#/components/schemas/LoginRequest'
         - $ref: '#/components/schemas/LogoutRequest'
         - $ref: '#/components/schemas/CheckRequest'
@@ -79,10 +80,26 @@ components:
           restart: '#/components/schemas/ServiceActionRequest'
           stop: '#/components/schemas/ServiceActionRequest'
           start: '#/components/schemas/ServiceActionRequest'
-          upgrade: '#/components/schemas/ServiceActionRequest'
+          install: '#/components/schemas/InstallPackageRequest'
           login: '#/components/schemas/LoginRequest'
           logout: '#/components/schemas/LogoutRequest'
           check: '#/components/schemas/CheckRequest'
+
+    InstallPackageRequest:
+      type: object
+      required: [cmd, package, version]
+      properties:
+        cmd:
+          type: string
+          enum: [install]
+        package:
+          type: string
+          enum: [nfqws, web]
+        version:
+          type: string
+          pattern: '^\d+\.\d+\.\d+$'
+          description: Version of the GitHub release to install.
+      additionalProperties: false
 
     StatusRequest:
       type: object
@@ -160,7 +177,7 @@ components:
       properties:
         cmd:
           type: string
-          enum: [restart, stop, start, upgrade]
+          enum: [restart, stop, start]
       additionalProperties: false
 
     LoginRequest:

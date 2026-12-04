@@ -17,6 +17,7 @@ import {
   type FilenamesResponse,
   type FileRemoveResponse,
   type FileSaveResponse,
+  type InstallPackageRequest,
   type LoginResponse,
   type LogoutResponse,
   type ServiceActionRequest,
@@ -119,6 +120,11 @@ export const API = {
     apiClient.indexPhp.postIndexCmd({ body: { cmd } }) as Promise<
       RequestFnResponse<ActionResponse, ApiError>
     >,
+
+  installPackage: (target: InstallPackageRequest['package'], version: string) =>
+    apiClient.indexPhp.postIndexCmd({
+      body: { cmd: 'install', package: target, version },
+    }) as Promise<RequestFnResponse<ActionResponse, ApiError>>,
 
   login: async (user: string, password: string) =>
     apiClient.indexPhp.postIndexCmd({

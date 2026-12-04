@@ -90,5 +90,19 @@
     "save_error": "Failed to save the file.",
     "magic_button": "Remove duplicates",
     "undo_button": "Undo"
+  },
+  "packages": {
+    "title": "Package updates",
+    "current": "Installed: {{version}}",
+    "version": "Version",
+    "description": "Your current configuration may be incompatible with an older version; save a backup before downgrading.",
+    "install": "Install",
+    "empty": "No versions are available for this device.",
+    "load_error": "Failed to load versions. Check access to GitHub.",
+    "install_error": "Installation failed.",
+    "success": "Version installed.",
+    "retry": "Retry",
+    "web_interrupted": "The connection was interrupted while updating the web interface. Reload the page and check the installed version.",
+    "reload": "Reload page"
   }
 }

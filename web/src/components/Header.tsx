@@ -27,6 +27,7 @@ import { type ServiceActionRequest } from '@/api/schema';
 import { CurrentVersion } from '@/components/CurrentVersion';
 import { OutputLogDialog } from '@/components/OutputLogDialog';
 import { Trans } from '@/components/Trans';
+import { UpdateDialog } from '@/components/UpdateDialog';
 
 import { useAppStore } from '@/store/useAppStore';
 
@@ -35,19 +36,13 @@ import { useStatus } from '@/hooks/useStatus';
 export const Header = () => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
+  const [updateOpen, setUpdateOpen] = useState(false);
 
   const { service, nfqws2 } = useStatus();
 
   const config = useConfig(nfqws2);
 
-  const {
-    auth,
-    needSave,
-    onSave,
-    setCheckDomainsList,
-    needReload,
-    setNeedReload,
-  } = useAppStore();
+  const { auth, needSave, onSave, setCheckDomainsList } = useAppStore();
 
   const [output, setOutput] = useState<boolean | string>(false);
 
@@ -71,10 +66,6 @@ export const Header = () => {
       `> nfqws2-keenetic ${command}\n${data?.output?.join('\n') || ''}`,
     );
     void API.invalidateStatus();
-
-    if (command === 'upgrade') {
-      setNeedReload(true);
-    }
   };
 
   return (
@@ -287,7 +278,10 @@ export const Header = () => {
                 )}
 
                 <MenuItem
-                  onClick={() => handleMenuClick('upgrade')}
+                  onClick={() => {
+                    handleMenuClose();
+                    setUpdateOpen(true);
+                  }}
                   sx={{ fontSize: 14 }}
                 >
                   <ListItemIcon>
@@ -301,15 +295,11 @@ export const Header = () => {
         </Box>
       </Box>
 
+      {updateOpen && <UpdateDialog onClose={() => setUpdateOpen(false)} />}
       <OutputLogDialog
         content={output}
         open={Boolean(output)}
-        onClose={() => {
-          setOutput('');
-          if (needReload) {
-            window.location.reload();
-          }
-        }}
+        onClose={() => setOutput('')}
       />
     </>
   );

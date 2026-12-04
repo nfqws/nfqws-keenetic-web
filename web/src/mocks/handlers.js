@@ -7,9 +7,6 @@ import { http, HttpResponse } from 'msw';
 faker.seed(1);
 
 const fake = {
-  version: () =>
-    `${faker.number.int({ min: 0, max: 1 })}.${faker.number.int({ min: 0, max: 9 })}.${faker.number.int({ min: 0, max: 9 })}`,
-
   files: () => [
     'nfqws2.conf',
     'user.list',
@@ -38,6 +35,15 @@ export const handlers = [
     const cmd = String(fd.get('cmd') ?? '');
 
     switch (cmd) {
+      case 'status':
+        return HttpResponse.json({
+          status: 0,
+          service: true,
+          nfqws2: true,
+          version: '1.4.4',
+          anonym: true,
+        });
+
       case 'filenames': {
         /**
          * @type {FilenamesResponse}
@@ -45,9 +51,6 @@ export const handlers = [
         const body = {
           status: 0,
           files: fake.files(),
-          service: faker.datatype.boolean(),
-          nfqws2: true,
-          version: fake.version(),
         };
         return HttpResponse.json(body);
       }
@@ -89,10 +92,10 @@ export const handlers = [
         return HttpResponse.json(body);
       }
 
+      case 'install':
       case 'restart':
       case 'stop':
-      case 'start':
-      case 'upgrade': {
+      case 'start': {
         /**
          * @type {ActionResponse}
          */
