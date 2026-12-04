@@ -50,6 +50,46 @@ const defaultPreset = {
 };
 const copiedLists = new Set();
 const presets = [];
+// Flowseal and community presets are ports of winws (zapret1) strategies, and
+// winws --dpi-desync-split-pos is the length of the first part, while nfqws2
+// pos= is the start of the next part: numeric positions need a +1 shift
+// (marker positions match as-is). nfqws2 cannot split at the first byte:
+// zapret-lib delete_pos_1 silently drops numeric pos=1 ("cannot split at the
+// first byte") and fakedsplit refuses it as well, so winws pos=1 must become
+// nfqws2 pos=2. For the community presets only the dead pos=1 is fixed;
+// provenance of their other numeric positions is unknown. winws
+// --dpi-desync-fake-wireguard applies to every wireguard message type, while
+// nfqws2 matches them via distinct payloads, so a wireguard_initiation payload
+// group needs response/cookie/keepalive too to replicate the original fake
+// coverage. Drop this normalization once nfqws-menu ships corrected positions.
+const flowsealIds = new Set([
+  'general',
+  'alt', 'alt2', 'alt3', 'alt4', 'alt5', 'alt6', 'alt7', 'alt8', 'alt9',
+  'alt10', 'alt11', 'alt12', 'alt13',
+  'exp',
+  'fake_tls_auto', 'fake_tls_auto_alt', 'fake_tls_auto_alt2', 'fake_tls_auto_alt3',
+  'simple_fake', 'simple_fake_alt', 'simple_fake_alt2',
+]);
+const shiftPosList = (list, full) =>
+  list
+    .split(',')
+    .map((token) =>
+      /^\d+$/.test(token)
+        ? full
+          ? String(Number(token) + 1)
+          : token === '1'
+            ? '2'
+            : token
+        : token,
+    )
+    .join(',');
+const normalizePortedStrategy = (text, full) =>
+  text
+    .replace(/pos=([\w+,-]+)/g, (_, list) => `pos=${shiftPosList(list, full)}`)
+    .replace(
+      /--payload=wireguard_initiation(?![,\w])/g,
+      '--payload=wireguard_initiation,wireguard_response,wireguard_cookie,wireguard_keepalive',
+    );
 for (const filename of readdirSync(`${source}/strategies/nfqws2`)
   .filter((name) => name.endsWith('.conf'))
   .sort()) {
@@ -64,6 +104,7 @@ for (const filename of readdirSync(`${source}/strategies/nfqws2`)
         line.trim() !== '--lua-init=@/opt/etc/nfqws2/lua/flowseal-compat.lua',
     )
     .join('\n');
+  const id = filename.slice(0, -5);
   for (const key of fields) {
     config[key] = config[key]
       .trimStart()
@@ -75,8 +116,8 @@ for (const filename of readdirSync(`${source}/strategies/nfqws2`)
         '--lua-desync=flowseal_hostfakesplit_alt1',
         '--lua-desync=hostfakesplit',
       );
+    config[key] = normalizePortedStrategy(config[key], flowsealIds.has(id));
   }
-  const id = filename.slice(0, -5);
   const preset = {
     id,
     name: id,
