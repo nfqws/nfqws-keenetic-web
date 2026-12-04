@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Snackbar } from '@mui/material';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 
 import { API } from '@/api/client';
@@ -12,6 +13,7 @@ import { Error404 } from '@/components/Error404';
 import { useAppStore } from '@/store/useAppStore';
 
 import { useFileNames } from '@/hooks/useFileNames';
+import { useTranslation } from '@/hooks/useTranslation';
 
 import { getFileTypeForTab } from '@/utils/getFileTypeForTab';
 
@@ -50,13 +52,15 @@ function RouteComponent() {
     auth && Boolean(currentFile),
   );
 
+  const { t } = useTranslation();
+  const [failedFile, setFailedFile] = useState<string>();
   const fileInfo = findFile(currentFile);
 
   const [content, setContent] = useState<string | undefined>();
   const contentRef = useRef<string | undefined>(undefined);
 
   const onSave = useCallback(async () => {
-    if (!needSave) {
+    if (!needSave || !currentFile) {
       return;
     }
 
@@ -65,13 +69,18 @@ function RouteComponent() {
       return;
     }
 
-    const { data } = await API.saveFile(currentFile, text);
-    if (data?.status === 0) {
-      void API.invalidateFileContent(currentFile);
-      setNeedSave(false);
-    } else {
-      // TODO: error
+    setFailedFile(undefined);
+    try {
+      const { data } = await API.saveFile(currentFile, text);
+      if (data?.status === 0) {
+        void API.invalidateFileContent(currentFile);
+        setNeedSave(false);
+        return;
+      }
+    } catch {
+      // Keep the draft available for another save.
     }
+    setFailedFile(currentFile);
   }, [currentFile, needSave, setNeedSave]);
 
   useEffect(() => {
@@ -88,6 +97,15 @@ function RouteComponent() {
 
   return (
     <App>
+      <Snackbar open={Boolean(failedFile && failedFile === currentFile)}>
+        <Alert severity="error" onClose={() => setFailedFile(undefined)}>
+          {t(
+            currentFile === 'nfqws2.conf'
+              ? 'form.save_error'
+              : 'editor.save_error',
+          )}
+        </Alert>
+      </Snackbar>
       {fileInfo && (
         <Editor
           value={originalContent?.content ?? ''}

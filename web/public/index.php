@@ -11,6 +11,8 @@ const LISTS_DIR = NFQWS2 ? '/etc/nfqws2/lists' : '/etc/nfqws';
 const LOGS_DIR = '/var/log';
 const LUA_DIR = '/etc/nfqws2/lua';
 
+require_once __DIR__ . '/strategies.php';
+
 function normalizeString(string $s): string
 {
   // Convert all line-endings to UNIX format.
@@ -445,7 +447,8 @@ function main(): void
       break;
 
     case 'filesave':
-      $result = saveFile($_POST['filename'], $_POST['content']);
+      $result = (!NFQWS2 || baseFileName($_POST['filename']) !== 'nfqws2.conf' || installStrategyFiles($_POST['content']))
+        && saveFile($_POST['filename'], $_POST['content']);
       $response = array('status' => $result ? 0 : 1, 'filename' => $_POST['filename']);
       break;
 

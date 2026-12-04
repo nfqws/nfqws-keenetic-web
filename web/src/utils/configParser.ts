@@ -40,24 +40,24 @@ type LineBlock = {
   hadMultiline: boolean;
 };
 
-export const parseConfig = (config: string) => {
-  const defaults: NfqwsConfig = {
-    ISP_INTERFACE: '',
-    NFQWS_BASE_ARGS: '',
-    NFQWS_ARGS: '',
-    NFQWS_ARGS_QUIC: '',
-    NFQWS_ARGS_UDP: '',
-    NFQWS_EXTRA_ARGS: 'MODE_AUTO',
-    NFQWS_ARGS_IPSET: '',
-    NFQWS_ARGS_CUSTOM: '',
-    IPV6_ENABLED: false,
-    TCP_PORTS: '',
-    UDP_PORTS: '',
-    POLICY_NAME: '',
-    POLICY_EXCLUDE: false,
-    LOG_LEVEL: false,
-  };
+const configDefaults: NfqwsConfig = {
+  ISP_INTERFACE: '',
+  NFQWS_BASE_ARGS: '',
+  NFQWS_ARGS: '',
+  NFQWS_ARGS_QUIC: '',
+  NFQWS_ARGS_UDP: '',
+  NFQWS_EXTRA_ARGS: 'MODE_AUTO',
+  NFQWS_ARGS_IPSET: '',
+  NFQWS_ARGS_CUSTOM: '',
+  IPV6_ENABLED: false,
+  TCP_PORTS: '',
+  UDP_PORTS: '',
+  POLICY_NAME: '',
+  POLICY_EXCLUDE: false,
+  LOG_LEVEL: false,
+};
 
+export const parseConfig = (config: string) => {
   const rawValues: Record<string, string> = {};
 
   const lines = config.split('\n');
@@ -141,7 +141,7 @@ export const parseConfig = (config: string) => {
     return normalized === '1' || normalized === 'true' || normalized === 'yes';
   };
 
-  const configObj: NfqwsConfig = { ...defaults };
+  const configObj: NfqwsConfig = { ...configDefaults };
 
   for (const key of NFQWS_CONFIG_KEYS) {
     const raw = rawValues[key];
@@ -268,6 +268,7 @@ const readBlock = (lines: string[], startIndex: number): LineBlock => {
 
 export const formatConfig = (source: string, config: NfqwsConfig): string => {
   const lines = source.split('\n');
+  const missing = new Set(NFQWS_CONFIG_KEYS);
   let i = 0;
 
   while (i < lines.length) {
@@ -290,6 +291,7 @@ export const formatConfig = (source: string, config: NfqwsConfig): string => {
       continue;
     }
 
+    missing.delete(key);
     const block = readBlock(lines, i);
     const newValue = stringifyValue(key, config[key], block);
     const prefix = line.slice(0, eqIndex + 1);
@@ -302,5 +304,12 @@ export const formatConfig = (source: string, config: NfqwsConfig): string => {
     i += 1;
   }
 
+  for (const key of missing) {
+    if (config[key] !== configDefaults[key]) {
+      const assignment = `${key}=${stringifyValue(key, config[key], null)}`;
+      if (lines.at(-1) === '') lines.splice(-1, 0, assignment);
+      else lines.push(assignment);
+    }
+  }
   return lines.join('\n');
 };

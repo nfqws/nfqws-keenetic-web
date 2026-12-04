@@ -17,7 +17,9 @@ export function compareVersions(current: Version, latest: Version) {
 }
 
 const parseVersion = (version: string | undefined | null): Version => {
-  const match = version && version.match(/^v?([0-9]+)\.([0-9]+)\.([0-9]+)$/);
+  const match =
+    version &&
+    version.match(/^v?([0-9]+)\.([0-9]+)\.([0-9]+)(?:-r?\d+(?:\.\d+)*)?$/);
   return match
     ? [Number(match[1]), Number(match[2]), Number(match[3])]
     : [0, 0, 0];

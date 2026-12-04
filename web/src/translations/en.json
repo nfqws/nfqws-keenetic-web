@@ -78,9 +78,16 @@
     "POLICY_NAME": "Policy name",
     "POLICY_EXCLUDE": "Policy excludes processing",
     "IPV6_ENABLED": "IPv6 enabled",
-    "LOG_LEVEL": "Debug logging"
+    "LOG_LEVEL": "Debug logging",
+    "port_limit": "iptables allows 15 port slots per protocol. A range uses two slots.",
+    "strategy_manual": "Current",
+    "strategy_load_error": "Failed to load strategies. Manual editing is available.",
+    "strategy_help": "Selecting a preset replaces this strategy and adds required startup arguments and ports. Missing files are installed on save. Restart nfqws2 after saving.",
+    "save_error": "Failed to save the configuration or install strategy files. Changes have not been saved.",
+    "strategy_default": "Default"
   },
   "editor": {
+    "save_error": "Failed to save the file.",
     "magic_button": "Remove duplicates",
     "undo_button": "Undo"
   }

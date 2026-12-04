@@ -96,10 +96,19 @@ export const API = {
       body: { cmd: 'filecreate', filename },
     }) as Promise<RequestFnResponse<FileCreateResponse, ApiError>>,
 
-  saveFile: async (filename: string, content: string) =>
-    apiClient.indexPhp.postIndexCmd({
+  saveFile: async (filename: string, content: string) => {
+    const result = await (apiClient.indexPhp.postIndexCmd({
       body: { cmd: 'filesave', filename, content },
-    }) as Promise<RequestFnResponse<FileSaveResponse, ApiError>>,
+    }) as Promise<RequestFnResponse<FileSaveResponse, ApiError>>);
+    if (result.data?.status === 0 && filename === 'nfqws2.conf') {
+      const key = apiClient.indexPhp.postIndexCmd.getQueryKey({
+        body: { cmd: 'filenames', type: 'list' },
+      });
+      // The lists tab may already be cached and does not refetch on mount.
+      void queryClient.invalidateQueries({ queryKey: key, refetchType: 'all' });
+    }
+    return result;
+  },
 
   removeFile: async (filename: string) =>
     apiClient.indexPhp.postIndexCmd({

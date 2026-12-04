@@ -59,6 +59,7 @@ _web-apk:
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/www/nfqws
 	cp -r web/dist/. out/$(BUILD_DIR)/data$(ROOT_DIR)/www/nfqws
+	sed 's#/opt/etc/nfqws2/#/etc/nfqws2/#g' web/dist/strategies/catalog.json > out/$(BUILD_DIR)/data$(ROOT_DIR)/www/nfqws/strategies/catalog.json
 	#sed -i -E "s#__VERSION__#v$(VERSION)#g" out/$(BUILD_DIR)/data$(ROOT_DIR)/www/nfqws/index.html
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d

@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { useConfig } from '@/config/useConfig';
 import {
+  Alert,
   Box,
   Checkbox,
   FormControl,
@@ -19,16 +20,19 @@ import {
   type SelectChangeEvent,
 } from '@mui/material';
 import { createFileRoute } from '@tanstack/react-router';
+import { shallow } from 'zustand/shallow';
 
 import { API } from '@/api/client';
 
 import { App } from '@/components/App';
 import { Error404 } from '@/components/Error404';
 import { FormEditor } from '@/components/FormEditor';
+import { StrategyEditor } from '@/components/StrategyEditor';
 
 import { useAppStore } from '@/store/useAppStore';
 
-import { useStatus } from '@/hooks/useStatus';
+import { compareVersions, useStatus } from '@/hooks/useStatus';
+import { useStrategyPresets } from '@/hooks/useStrategyPresets';
 import { useTranslation } from '@/hooks/useTranslation';
 
 import {
@@ -36,6 +40,11 @@ import {
   parseConfig,
   type NfqwsConfig,
 } from '@/utils/configParser';
+import {
+  applyStrategyPreset,
+  exceedsPortLimit,
+  strategyKeys,
+} from '@/utils/strategyPresets';
 
 export const Route = createFileRoute('/')({
   component: RouteComponent,
@@ -43,14 +52,18 @@ export const Route = createFileRoute('/')({
 });
 
 function RouteComponent() {
-  const { nfqws2 } = useStatus();
+  const { nfqws2, version } = useStatus();
+  const supportsPresets =
+    nfqws2 && !!version && compareVersions([1, 5, 0], version);
   const { confFile } = useConfig(nfqws2);
   const { auth } = useAppStore();
   const { data: originalConfig, isPending } = API.fileContent(confFile, auth);
   const { setNeedSave, needSave, setOnSave } = useAppStore();
-
+  const { presets, catalogError } = useStrategyPresets(
+    supportsPresets && auth === true,
+  );
   const { t } = useTranslation();
-
+  const [saveError, setSaveError] = useState(false);
   const [originalConfigParsed, setOriginalConfigParsed] =
     useState<NfqwsConfig | null>(null);
   const [form, setForm] = useState<NfqwsConfig | null>(null);
@@ -76,17 +89,33 @@ function RouteComponent() {
       return;
     }
 
+    if (nfqws2) {
+      const invalid = (['TCP_PORTS', 'UDP_PORTS'] as const).find((key) =>
+        exceedsPortLimit(f[key]),
+      );
+      if (invalid) {
+        document.getElementById(invalid)?.focus();
+        return;
+      }
+    }
     const newConfig = formatConfig(oc, f);
     if (oc !== newConfig) {
-      const { data } = await API.saveFile(confFile, newConfig);
+      setSaveError(false);
+      let data;
+      try {
+        ({ data } = await API.saveFile(confFile, newConfig));
+      } catch {
+        setSaveError(true);
+        return;
+      }
       if (data?.status === 0) {
         void API.invalidateFileContent(confFile);
         setNeedSave(false);
       } else {
-        // TODO: error
+        setSaveError(true);
       }
     }
-  }, [confFile, setNeedSave]);
+  }, [confFile, nfqws2, setNeedSave, setSaveError]);
 
   useEffect(() => {
     if (originalConfig?.content) {
@@ -104,6 +133,15 @@ function RouteComponent() {
   useEffect(() => {
     setOnSave(onSave);
   }, [onSave, setOnSave]);
+
+  if (isPending || !originalConfigParsed || !form) {
+    return <App />;
+  }
+
+  const updateForm = (next: NfqwsConfig) => {
+    setForm(next);
+    setNeedSave(!shallow(next, originalConfigParsed));
+  };
 
   const changeHandler =
     (key: keyof NfqwsConfig, isCheckbox = false) =>
@@ -123,13 +161,8 @@ function RouteComponent() {
         value = isCheckbox ? Boolean(target.checked) : target.value;
       }
 
-      setNeedSave(value !== originalConfigParsed?.[key]);
-      setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+      updateForm({ ...form, [key]: value });
     };
-
-  if (isPending || !originalConfigParsed || !form) {
-    return <App />;
-  }
 
   return (
     <App>
@@ -181,34 +214,31 @@ function RouteComponent() {
           {nfqws2 && (
             <FormEditor
               label={t('form.NFQWS_BASE_ARGS')}
-              value={originalConfigParsed.NFQWS_BASE_ARGS}
+              value={form.NFQWS_BASE_ARGS}
               onChange={changeHandler('NFQWS_BASE_ARGS')}
             />
           )}
 
-          <FormEditor
-            label={t('form.NFQWS_ARGS')}
-            value={originalConfigParsed.NFQWS_ARGS}
-            onChange={changeHandler('NFQWS_ARGS')}
-          />
-
-          <FormEditor
-            label={t('form.NFQWS_ARGS_QUIC')}
-            value={originalConfigParsed.NFQWS_ARGS_QUIC}
-            onChange={changeHandler('NFQWS_ARGS_QUIC')}
-          />
-
-          <FormEditor
-            label={t('form.NFQWS_ARGS_UDP')}
-            value={originalConfigParsed.NFQWS_ARGS_UDP}
-            onChange={changeHandler('NFQWS_ARGS_UDP')}
-          />
-
-          <FormEditor
-            label={t('form.NFQWS_ARGS_CUSTOM')}
-            value={originalConfigParsed.NFQWS_ARGS_CUSTOM}
-            onChange={changeHandler('NFQWS_ARGS_CUSTOM')}
-          />
+          {catalogError && (
+            <Alert severity="error">{t('form.strategy_load_error')}</Alert>
+          )}
+          {presets && presets.length > 0 && (
+            <Alert severity="info">{t('form.strategy_help')}</Alert>
+          )}
+          {saveError && <Alert severity="error">{t('form.save_error')}</Alert>}
+          {strategyKeys.map((key) => (
+            <StrategyEditor
+              key={key}
+              field={key}
+              label={t(`form.${key}`)}
+              value={form[key]}
+              presets={presets}
+              onChange={changeHandler(key)}
+              onSelect={(preset) =>
+                updateForm(applyStrategyPreset(form, key, preset))
+              }
+            />
+          ))}
 
           <FormEditor
             label={t('form.NFQWS_ARGS_IPSET')}
@@ -236,6 +266,10 @@ function RouteComponent() {
             label={t('form.TCP_PORTS')}
             minRows={2}
             fullWidth
+            error={nfqws2 && exceedsPortLimit(form.TCP_PORTS)}
+            helperText={
+              nfqws2 && exceedsPortLimit(form.TCP_PORTS) && t('form.port_limit')
+            }
             value={form.TCP_PORTS}
             onChange={changeHandler('TCP_PORTS')}
             spellCheck={false}
@@ -245,6 +279,10 @@ function RouteComponent() {
             label={t('form.UDP_PORTS')}
             minRows={2}
             fullWidth
+            error={nfqws2 && exceedsPortLimit(form.UDP_PORTS)}
+            helperText={
+              nfqws2 && exceedsPortLimit(form.UDP_PORTS) && t('form.port_limit')
+            }
             value={form.UDP_PORTS}
             onChange={changeHandler('UDP_PORTS')}
             spellCheck={false}
