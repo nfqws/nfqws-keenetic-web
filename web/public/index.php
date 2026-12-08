@@ -9,6 +9,7 @@ const SCRIPT_NAME = ROOT_DIR ? (NFQWS2 ? 'S51nfqws2' : 'S51nfqws') : (NFQWS2 ? '
 const CONF_DIR = NFQWS2 ? '/etc/nfqws2' : '/etc/nfqws';
 const LISTS_DIR = NFQWS2 ? '/etc/nfqws2/lists' : '/etc/nfqws';
 const LOGS_DIR = '/var/log';
+const LOG_TAIL_BYTES = 512 * 1024;
 const LUA_DIR = '/etc/nfqws2/lua';
 
 require_once __DIR__ . '/strategies.php';
@@ -209,7 +210,7 @@ function getFiles(string $type = null): array
     $result = array_merge($result, $baseLogs);
   }
 
-  if (NFQWS2 && empty($type) || $type == 'lua') {
+  if (NFQWS2 && (empty($type) || $type == 'lua')) {
     // GLOB_BRACE is unsupported in openwrt
     $luas = array_filter(glob(ROOT_DIR . LUA_DIR . '/*'), function ($file) {
       return is_file($file) && preg_match('/\.(lua|lua\.gz)$/i', $file);
@@ -237,10 +238,36 @@ function getFileContent(string $filename): string
 
 function getLogContent(string $filename): string
 {
-  $filename = baseFileName($filename);
-  $file = file(ROOT_DIR . LOGS_DIR . '/' . $filename);
-  $file = array_reverse($file);
-  return implode("", $file);
+  $path = ROOT_DIR . LOGS_DIR . '/' . baseFileName($filename);
+  $fh = @fopen($path, 'rb');
+  if ($fh === false) {
+    return '';
+  }
+
+  // Read only the tail: a rotated nfqws2.log does not fit in the PHP memory limit.
+  $size = fstat($fh)['size'];
+  $tailed = $size > LOG_TAIL_BYTES;
+  if ($tailed) {
+    fseek($fh, $size - LOG_TAIL_BYTES);
+  }
+  $content = (string) stream_get_contents($fh);
+  fclose($fh);
+
+  if ($content === '') {
+    return '';
+  }
+
+  $lines = explode("\n", $content);
+  if (end($lines) === '') {
+    // The file's own trailing newline, not an empty record.
+    array_pop($lines);
+  }
+  if ($tailed) {
+    // The seek lands mid-line, so the first fragment is not a whole record.
+    array_shift($lines);
+  }
+
+  return implode("\n", array_reverse($lines)) . "\n";
 }
 
 function createFile(string $filename): bool
@@ -360,7 +387,8 @@ function main(): void
   }
 
   $config = parse_ini_file(CONF_FILE, true);
-  $authEnabled = $config['auth']['enabled'];
+  // A missing, unreadable or unparsable config must not disable authentication.
+  $authEnabled = (bool) ($config['auth']['enabled'] ?? true);
 
   session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict']);
   session_start();
