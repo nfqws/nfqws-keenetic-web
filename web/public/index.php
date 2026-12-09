@@ -386,7 +386,10 @@ function main(): void
     exit();
   }
 
-  $config = parse_ini_file(CONF_FILE, true);
+  // @: a missing file warns, and with display_errors=On (the Entware php.ini
+  // default) that warning is printed before http_response_code(), so the client
+  // would get 200 with the server paths in the body instead of 401.
+  $config = @parse_ini_file(CONF_FILE, true);
   // A missing, unreadable or unparsable config must not disable authentication.
   $authEnabled = (bool) ($config['auth']['enabled'] ?? true);
 
