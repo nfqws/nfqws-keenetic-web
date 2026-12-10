@@ -27,6 +27,8 @@ _web-scripts:
 		cp ipk/postinst out/$(BUILD_DIR)/control/postinst; \
 	fi
 
+# Entware opkg preserves the numeric IDs stored in the archives.
+_web-ipk: export TAR_OPTIONS := $(TAR_OPTIONS) --owner=0 --group=0 --numeric-owner
 _web-ipk:
 	make _web-clean
 
