@@ -9,7 +9,7 @@ const SCRIPT_NAME = ROOT_DIR ? (NFQWS2 ? 'S51nfqws2' : 'S51nfqws') : (NFQWS2 ? '
 const CONF_DIR = NFQWS2 ? '/etc/nfqws2' : '/etc/nfqws';
 const LISTS_DIR = NFQWS2 ? '/etc/nfqws2/lists' : '/etc/nfqws';
 const LOGS_DIR = '/var/log';
-const LOG_TAIL_BYTES = 512 * 1024;
+const LOG_TAIL_BYTES = 1024 * 1024;
 const LUA_DIR = '/etc/nfqws2/lua';
 
 require_once __DIR__ . '/strategies.php';
@@ -250,7 +250,7 @@ function getLogContent(string $filename): string
     // Include the preceding byte to preserve a line starting exactly at the boundary.
     fseek($fh, $size - LOG_TAIL_BYTES - 1);
   }
-  $content = (string) stream_get_contents($fh);
+  $content = (string) stream_get_contents($fh, min($size, LOG_TAIL_BYTES + 1));
   fclose($fh);
 
   if ($tailed) {
@@ -262,12 +262,18 @@ function getLogContent(string $filename): string
     return '';
   }
 
-  $lines = explode("\n", $content);
-  if (end($lines) === '') {
-    array_pop($lines);
-  }
+  $length = strlen($content);
+  $end = str_ends_with($content, "\n") ? $length - 1 : $length;
+  $result = '';
+  do {
+    // Search backwards from the byte before the current line end.
+    $nl = $end > 0 ? strrpos($content, "\n", $end - 1 - $length) : false;
+    $start = $nl === false ? 0 : $nl + 1;
+    $result .= substr($content, $start, $end - $start) . "\n";
+    $end = $nl;
+  } while ($nl !== false);
 
-  return implode("\n", array_reverse($lines)) . "\n";
+  return $result;
 }
 
 function createFile(string $filename): bool
