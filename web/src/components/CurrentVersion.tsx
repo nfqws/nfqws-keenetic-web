@@ -80,7 +80,7 @@ export const CurrentVersion = ({ sx }: { sx?: SxProps }) => {
               mr: 1,
             }}
             onClick={() => {
-              if (url) {
+              if (webUrl) {
                 window.open(webUrl, '_blank');
               }
             }}

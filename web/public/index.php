@@ -9,6 +9,7 @@ const SCRIPT_NAME = ROOT_DIR ? (NFQWS2 ? 'S51nfqws2' : 'S51nfqws') : (NFQWS2 ? '
 const CONF_DIR = NFQWS2 ? '/etc/nfqws2' : '/etc/nfqws';
 const LISTS_DIR = NFQWS2 ? '/etc/nfqws2/lists' : '/etc/nfqws';
 const LOGS_DIR = '/var/log';
+const LOG_TAIL_BYTES = 1024 * 1024;
 const LUA_DIR = '/etc/nfqws2/lua';
 
 require_once __DIR__ . '/strategies.php';
@@ -209,7 +210,7 @@ function getFiles(string $type = null): array
     $result = array_merge($result, $baseLogs);
   }
 
-  if (NFQWS2 && empty($type) || $type == 'lua') {
+  if (NFQWS2 && (empty($type) || $type == 'lua')) {
     // GLOB_BRACE is unsupported in openwrt
     $luas = array_filter(glob(ROOT_DIR . LUA_DIR . '/*'), function ($file) {
       return is_file($file) && preg_match('/\.(lua|lua\.gz)$/i', $file);
@@ -237,10 +238,42 @@ function getFileContent(string $filename): string
 
 function getLogContent(string $filename): string
 {
-  $filename = baseFileName($filename);
-  $file = file(ROOT_DIR . LOGS_DIR . '/' . $filename);
-  $file = array_reverse($file);
-  return implode("", $file);
+  $path = ROOT_DIR . LOGS_DIR . '/' . baseFileName($filename);
+  $fh = @fopen($path, 'rb');
+  if ($fh === false) {
+    return '';
+  }
+
+  $size = fstat($fh)['size'];
+  $tailed = $size > LOG_TAIL_BYTES;
+  if ($tailed) {
+    // Include the preceding byte to preserve a line starting exactly at the boundary.
+    fseek($fh, $size - LOG_TAIL_BYTES - 1);
+  }
+  $content = (string) stream_get_contents($fh, min($size, LOG_TAIL_BYTES + 1));
+  fclose($fh);
+
+  if ($tailed) {
+    $nl = strpos($content, "\n");
+    $content = $nl === false ? '' : substr($content, $nl + 1);
+  }
+
+  if ($content === '') {
+    return '';
+  }
+
+  $length = strlen($content);
+  $end = str_ends_with($content, "\n") ? $length - 1 : $length;
+  $result = '';
+  do {
+    // Search backwards from the byte before the current line end.
+    $nl = $end > 0 ? strrpos($content, "\n", $end - 1 - $length) : false;
+    $start = $nl === false ? 0 : $nl + 1;
+    $result .= substr($content, $start, $end - $start) . "\n";
+    $end = $nl;
+  } while ($nl !== false);
+
+  return $result;
 }
 
 function createFile(string $filename): bool
@@ -359,8 +392,9 @@ function main(): void
     exit();
   }
 
-  $config = parse_ini_file(CONF_FILE, true);
-  $authEnabled = $config['auth']['enabled'];
+  // A config warning printed before the headers would prevent the 401 response.
+  $config = @parse_ini_file(CONF_FILE, true, INI_SCANNER_TYPED);
+  $authEnabled = ($config['auth']['enabled'] ?? true) !== false;
 
   session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict']);
   session_start();

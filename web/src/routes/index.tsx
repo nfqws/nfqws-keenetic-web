@@ -242,7 +242,7 @@ function RouteComponent() {
 
           <FormEditor
             label={t('form.NFQWS_ARGS_IPSET')}
-            value={originalConfigParsed.NFQWS_ARGS_IPSET}
+            value={form.NFQWS_ARGS_IPSET}
             onChange={changeHandler('NFQWS_ARGS_IPSET')}
           />
 
