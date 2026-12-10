@@ -5,7 +5,10 @@ if [ -n "${IPKG_INSTROOT:-}" ] || { [ -n "${PKG_ROOT:-}" ] && [ "$PKG_ROOT" != "
   exit 0
 fi
 
-/etc/init.d/lighttpd restart || exit $?
+/etc/init.d/lighttpd restart || {
+  echo "Warning: lighttpd restart returned $?. Check the web interface on port 90." >&2
+  exit 0
+}
 
 ip_addr=$(ip -f inet addr show dev br-lan 2>/dev/null | grep inet | sed -n 's/.*inet \([0-9.]\+\).*/\1/p')
 echo "NFQWS2 Web Interface installed: http://$ip_addr:90"

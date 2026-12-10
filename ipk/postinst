@@ -8,7 +8,10 @@ fi
 # Fix conflict with keenetic webdav server: https://github.com/Entware/entware-packages/pull/27
 sed -i -E "s/^PROCS=lighttpd$/PROCS=\/opt\/sbin\/lighttpd/" /opt/etc/init.d/S80lighttpd
 
-/opt/etc/init.d/S80lighttpd restart || exit $?
+/opt/etc/init.d/S80lighttpd restart || {
+  echo "Warning: lighttpd restart returned $?. Check the web interface on port 90." >&2
+  exit 0
+}
 
 ip_addr=$(ip -f inet addr show dev br0 2>/dev/null | grep inet | sed -n 's/.*inet \([0-9.]\+\).*/\1/p')
 echo "NFQWS2 Web Interface installed: http://$ip_addr:90"
