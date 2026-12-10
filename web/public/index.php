@@ -244,19 +244,16 @@ function getLogContent(string $filename): string
     return '';
   }
 
-  // Read only the tail: a rotated nfqws2.log does not fit in the PHP memory limit.
   $size = fstat($fh)['size'];
   $tailed = $size > LOG_TAIL_BYTES;
   if ($tailed) {
-    // One byte earlier than the tail so a record that begins exactly at the tail
-    // offset is still preceded by its own newline and survives the trim below.
+    // Include the preceding byte to preserve a line starting exactly at the boundary.
     fseek($fh, $size - LOG_TAIL_BYTES - 1);
   }
   $content = (string) stream_get_contents($fh);
   fclose($fh);
 
   if ($tailed) {
-    // The seek lands mid-line, so drop everything through the first record boundary.
     $nl = strpos($content, "\n");
     $content = $nl === false ? '' : substr($content, $nl + 1);
   }
@@ -267,7 +264,6 @@ function getLogContent(string $filename): string
 
   $lines = explode("\n", $content);
   if (end($lines) === '') {
-    // The file's own trailing newline, not an empty record.
     array_pop($lines);
   }
 
@@ -390,15 +386,8 @@ function main(): void
     exit();
   }
 
-  // @: a missing file warns, and with display_errors=On (the Entware php.ini
-  // default) that warning is printed before http_response_code(), so the client
-  // would get 200 with the server paths in the body instead of 401.
+  // A config warning printed before the headers would prevent the 401 response.
   $config = @parse_ini_file(CONF_FILE, true, INI_SCANNER_TYPED);
-  // A missing, unreadable or unparsable config must not disable authentication.
-  // Strict mode is not enough: it casts both `enabled = false` and an empty `enabled =`
-  // to '', so (bool) turned auth off on a blank value. TYPED yields bool false only for
-  // a real false/off/no, and int 0 for `enabled = 0`, which stays auth-on here. The ??
-  // also covers TYPED's `enabled = null`, which scans to PHP null: treat it as absent.
   $authEnabled = ($config['auth']['enabled'] ?? true) !== false;
 
   session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict']);
