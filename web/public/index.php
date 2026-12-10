@@ -248,10 +248,18 @@ function getLogContent(string $filename): string
   $size = fstat($fh)['size'];
   $tailed = $size > LOG_TAIL_BYTES;
   if ($tailed) {
-    fseek($fh, $size - LOG_TAIL_BYTES);
+    // One byte earlier than the tail so a record that begins exactly at the tail
+    // offset is still preceded by its own newline and survives the trim below.
+    fseek($fh, $size - LOG_TAIL_BYTES - 1);
   }
   $content = (string) stream_get_contents($fh);
   fclose($fh);
+
+  if ($tailed) {
+    // The seek lands mid-line, so drop everything through the first record boundary.
+    $nl = strpos($content, "\n");
+    $content = $nl === false ? '' : substr($content, $nl + 1);
+  }
 
   if ($content === '') {
     return '';
@@ -261,10 +269,6 @@ function getLogContent(string $filename): string
   if (end($lines) === '') {
     // The file's own trailing newline, not an empty record.
     array_pop($lines);
-  }
-  if ($tailed) {
-    // The seek lands mid-line, so the first fragment is not a whole record.
-    array_shift($lines);
   }
 
   return implode("\n", array_reverse($lines)) . "\n";
