@@ -393,9 +393,13 @@ function main(): void
   // @: a missing file warns, and with display_errors=On (the Entware php.ini
   // default) that warning is printed before http_response_code(), so the client
   // would get 200 with the server paths in the body instead of 401.
-  $config = @parse_ini_file(CONF_FILE, true);
+  $config = @parse_ini_file(CONF_FILE, true, INI_SCANNER_TYPED);
   // A missing, unreadable or unparsable config must not disable authentication.
-  $authEnabled = (bool) ($config['auth']['enabled'] ?? true);
+  // Strict mode is not enough: it casts both `enabled = false` and an empty `enabled =`
+  // to '', so (bool) turned auth off on a blank value. TYPED yields bool false only for
+  // a real false/off/no, and int 0 for `enabled = 0`, which stays auth-on here. The ??
+  // also covers TYPED's `enabled = null`, which scans to PHP null: treat it as absent.
+  $authEnabled = ($config['auth']['enabled'] ?? true) !== false;
 
   session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict']);
   session_start();
