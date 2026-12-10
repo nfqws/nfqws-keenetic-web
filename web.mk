@@ -36,7 +36,7 @@ _web-ipk:
 	make _web-conffiles
 	make _web-control
 	make _web-scripts
-	cd out/$(BUILD_DIR)/control; tar czvf ../control.tar.gz .; cd ../../..
+	tar czvf out/$(BUILD_DIR)/control.tar.gz -C out/$(BUILD_DIR)/control .
 
 	# data.tar.gz
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/share/www/nfqws
@@ -46,13 +46,11 @@ _web-ipk:
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
 	cp etc/lighttpd/conf.d/entware.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
-	cd out/$(BUILD_DIR)/data; tar czvf ../data.tar.gz .; cd ../../..
+	tar czvf out/$(BUILD_DIR)/data.tar.gz -C out/$(BUILD_DIR)/data .
 
 	# ipk
 	echo 2.0 > out/$(BUILD_DIR)/debian-binary
-	cd out/$(BUILD_DIR); \
-	tar czvf ../$(FILENAME) control.tar.gz data.tar.gz debian-binary; \
-	cd ../..
+	tar czvf out/$(FILENAME) -C out/$(BUILD_DIR) control.tar.gz data.tar.gz debian-binary
 
 _web-apk:
 	make _web-clean
