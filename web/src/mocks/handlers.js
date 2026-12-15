@@ -114,6 +114,54 @@ export const handlers = [
         return HttpResponse.json(body);
       }
 
+      case 'check': {
+        const url = String(fd.get('url') ?? '');
+        let host = '';
+        try {
+          host = new URL(url).hostname;
+        } catch {
+          host = url;
+        }
+        const tlsFailed = host.includes('blocked');
+        const httpFailed = host.includes('404')
+          ? 404
+          : host.includes('500')
+            ? 500
+            : null;
+        const ok = !tlsFailed && !httpFailed;
+        return HttpResponse.json({
+          status: 0,
+          result: ok,
+          check: {
+            url,
+            host,
+            scheme: 'https',
+            ip: '192.0.2.1',
+            ok,
+            stage: tlsFailed ? 'tls' : httpFailed ? 'http' : 'done',
+            error: tlsFailed
+              ? 'OpenSSL SSL_connect: Connection reset by peer'
+              : httpFailed
+                ? `HTTP ${httpFailed}`
+                : null,
+            http_code: tlsFailed ? null : (httpFailed ?? 200),
+            bytes: tlsFailed ? 0 : 1256,
+            truncated: false,
+            dns_ok: true,
+            tcp_ok: true,
+            tls_ok: !tlsFailed,
+            http_ok: ok,
+            timings: {
+              dns_ms: 12,
+              tcp_ms: 24,
+              tls_ms: tlsFailed ? 0 : 58,
+              http_ms: tlsFailed ? 0 : 146,
+              total_ms: tlsFailed ? 5000 : 240,
+            },
+          },
+        });
+      }
+
       default:
         return new HttpResponse(null, { status: 405 });
     }

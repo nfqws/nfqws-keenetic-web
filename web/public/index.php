@@ -32,21 +32,61 @@ function normalizeString(string $s): string
 }
 
 /**
- * Делает GET, проверяет финальный HTTP-статус 2xx и то, что тело реально начало приходить.
- * Читает максимум первые $limitKb КБ и обрывает соединение после этого.
- * 204 No Content считается OK даже без тела.
+ * Проверяет URL через cURL и возвращает этап запроса, тайминги и ошибку.
+ * Читает максимум первые $limitKb КБ тела и обрывает соединение после этого.
+ * Успехом считается финальный HTTP-статус 2xx/3xx.
  */
-function checkResponseBodyReadable(string $url, int $limitKb = 50): bool
+function checkUrlDiagnostics(string $url, int $limitKb = 50): array
 {
-  $limitBytes = $limitKb * 1024;
+  $result = [
+    'url' => trim($url),
+    'host' => '',
+    'scheme' => '',
+    'ip' => null,
+    'ok' => false,
+    'stage' => 'invalid',
+    'error' => 'Invalid or unsupported URL',
+    'http_code' => null,
+    'bytes' => 0,
+    'truncated' => false,
+    'dns_ok' => false,
+    'tcp_ok' => false,
+    'tls_ok' => null,
+    'http_ok' => false,
+    'timings' => [
+      'dns_ms' => 0,
+      'tcp_ms' => 0,
+      'tls_ms' => null,
+      'http_ms' => 0,
+      'total_ms' => 0,
+    ],
+  ];
 
+  $normalized = trim($url);
+  $parts = $normalized !== '' && strlen($normalized) <= 2048 ? parse_url($normalized) : false;
+  $scheme = is_array($parts) && isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
+  $host = is_array($parts) && isset($parts['host']) ? $parts['host'] : '';
+  if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+    return $result;
+  }
+
+  $isHttps = $scheme === 'https';
+  $result['url'] = $normalized;
+  $result['host'] = $host;
+  $result['scheme'] = $scheme;
+  $result['error'] = null;
+
+  $limitBytes = $limitKb * 1024;
   $received = 0;
   $statusCode = null;
-  $statusOk = false;
-  $bodyStarted = false;
-  $reachedLimit = false;
+  $limitReached = false;
 
-  $ch = curl_init($url);
+  $ch = curl_init($normalized);
+  if ($ch === false) {
+    $result['stage'] = 'http';
+    $result['error'] = 'Failed to initialize cURL';
+    return $result;
+  }
 
   curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => false,
@@ -56,13 +96,13 @@ function checkResponseBodyReadable(string $url, int $limitKb = 50): bool
     CURLOPT_CONNECTTIMEOUT => 5,
     // Helpful on embedded/POSIX systems so timeouts don't rely on signals
     CURLOPT_NOSIGNAL => 1,
+    CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
 
     // Читаем статус (последний, с учётом редиректов)
-    CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$statusOk, &$statusCode) {
-      if (preg_match('#^HTTP/\d+\.\d+\s+(\d+)#', $header, $m)) {
-        $code = (int)$m[1];
-        $statusCode = $code;
-        $statusOk = ($code >= 200 && $code < 300);
+    CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$statusCode, &$received) {
+      if (preg_match('#^HTTP/\d+(?:\.\d+)?\s+(\d+)#', $header, $m)) {
+        $statusCode = (int) $m[1];
+        $received = 0;
       }
       return strlen($header);
     },
@@ -71,27 +111,19 @@ function checkResponseBodyReadable(string $url, int $limitKb = 50): bool
     CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (
       &$received,
       $limitBytes,
-      &$statusOk,
-      &$bodyStarted,
-      &$reachedLimit
+      &$limitReached
     ) {
-      // Если статус не 2xx — дальше тело читать не надо
-      if (!$statusOk) {
-        return 0;
-      }
-
       $len = strlen($chunk);
-      if ($len > 0) {
-        $bodyStarted = true;
-        $received += $len;
-      }
-
-      // если дошли до лимита — обрываем
-      if ($received >= $limitBytes) {
-        $reachedLimit = true;
+      if ($len === 0) {
         return 0;
       }
-
+      $remaining = $limitBytes - $received;
+      if ($len >= $remaining) {
+        $received += max(0, $remaining);
+        $limitReached = true;
+        return 0;
+      }
+      $received += $len;
       return $len;
     },
 
@@ -101,24 +133,97 @@ function checkResponseBodyReadable(string $url, int $limitKb = 50): bool
   ]);
 
   curl_exec($ch);
-  curl_close($ch);
+  $errno = curl_errno($ch);
+  $curlError = curl_error($ch);
+  $info = curl_getinfo($ch);
 
-//  // 204 считаем ок даже без тела
-//  if ($statusOk && $statusCode === 204) {
-//    return true;
-//  }
-//
-//  // Для остальных 2xx: true если тело реально начало приходить.
-//  if ($statusOk && ($bodyStarted || $reachedLimit)) {
-//    return true;
-//  }
-//
-//  return false;
+  if ($errno === CURLE_WRITE_ERROR && $limitReached) {
+    $errno = 0;
+    $curlError = '';
+  }
 
-  // Считаем запрос успешным, если мы вообще получили HTTP-ответ (любой код: 2xx/3xx/4xx/5xx).
-  // Неуспех — это когда ответа нет совсем (DNS не резолвится, таймаут, нет соединения и т.п.),
-  // в этом случае статусная строка не будет получена и $statusCode останется null.
-  return $statusCode !== null;
+  $timeNamelookup = (float) ($info['time_namelookup'] ?? 0);
+  $timeConnect = (float) ($info['time_connect'] ?? 0);
+  $timeAppconnect = (float) ($info['time_appconnect'] ?? 0);
+  $timeStarttransfer = (float) ($info['time_starttransfer'] ?? 0);
+  $dnsMs = (int) round($timeNamelookup * 1000);
+  $connectMs = (int) round($timeConnect * 1000);
+  $appconnectMs = (int) round($timeAppconnect * 1000);
+  $starttransferMs = (int) round($timeStarttransfer * 1000);
+  $totalMs = (int) round((float) ($info['time_total'] ?? 0) * 1000);
+
+  // cURL error codes that happen during the TLS handshake/certificate check.
+  $tlsErrors = [35, 51, 53, 54, 58, 59, 60, 64, 66, 77, 80, 82, 83, 90, 91, 98];
+
+  if ($errno !== 0) {
+    if ($errno === 1 || $errno === 3) {
+      $stage = 'invalid';
+    } elseif ($errno === 5 || $errno === 6) {
+      $stage = 'dns';
+    } elseif ($errno === 7) {
+      $stage = 'tcp';
+    } elseif ($isHttps && in_array($errno, $tlsErrors, true)) {
+      $stage = 'tls';
+    } elseif ($timeConnect <= 0) {
+      $stage = $timeNamelookup > 0 ? 'tcp' : 'dns';
+    } elseif ($isHttps && $timeAppconnect <= 0) {
+      $stage = 'tls';
+    } else {
+      $stage = 'http';
+    }
+  } elseif ($statusCode === null) {
+    $stage = 'http';
+  } elseif ($statusCode >= 400) {
+    $stage = 'http';
+  } else {
+    $stage = 'done';
+  }
+
+  $ok = $errno === 0 && $statusCode !== null && $statusCode >= 200 && $statusCode < 400;
+  if ($errno !== 0) {
+    if ($curlError === '') {
+      $curlError = function_exists('curl_strerror') ? curl_strerror($errno) : 'cURL error ' . $errno;
+    }
+    $error = $curlError !== '' ? $curlError : 'cURL error ' . $errno;
+  } elseif ($statusCode === null) {
+    $error = 'No HTTP response';
+  } elseif ($statusCode >= 400) {
+    $error = 'HTTP ' . $statusCode;
+  } else {
+    $error = null;
+  }
+
+  $stageOrder = [
+    'invalid' => -1,
+    'dns' => 0,
+    'tcp' => 1,
+    'tls' => 2,
+    'http' => 3,
+    'done' => 4,
+  ];
+  $rank = $stageOrder[$stage];
+  $ip = $info['primary_ip'] ?? '';
+
+  $result['ip'] = is_string($ip) && $ip !== '' ? $ip : null;
+  $result['ok'] = $ok;
+  $result['stage'] = $stage;
+  $result['error'] = $error;
+  $result['http_code'] = $statusCode;
+  $result['bytes'] = $received;
+  $result['truncated'] = $limitReached;
+  $result['dns_ok'] = $rank >= 1;
+  $result['tcp_ok'] = $rank >= 2;
+  $result['tls_ok'] = $isHttps ? $rank >= 3 : null;
+  $result['http_ok'] = $ok;
+  $result['timings'] = [
+    'dns_ms' => $dnsMs,
+    'tcp_ms' => max(0, $connectMs - $dnsMs),
+    'tls_ms' => $isHttps ? max(0, $appconnectMs - $connectMs) : null,
+    'http_ms' => max(0, $starttransferMs - ($isHttps ? $appconnectMs : $connectMs)),
+    'total_ms' => $totalMs,
+  ];
+
+  return $result;
 }
 
 function baseFileName(string $filename): string
@@ -478,7 +583,8 @@ function main(): void
       break;
 
     case 'check':
-      $response = array('status' => 0, 'result' => checkResponseBodyReadable($_POST['url']));
+      $check = checkUrlDiagnostics($_POST['url']);
+      $response = array('status' => 0, 'result' => $check['ok'], 'check' => $check);
       break;
 
     default:

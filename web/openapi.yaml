@@ -370,18 +370,110 @@ components:
 
     CheckResponse:
       type: object
-      required: [status, result]
+      required: [status, result, check]
       properties:
         status:
           type: integer
           description: 0 = ok, non-zero = error
         result:
           type: boolean
-          description: Check result
+          description: True when the router got a final 2xx/3xx HTTP response
+        check:
+          $ref: '#/components/schemas/CheckDetails'
       additionalProperties: false
       example:
         status: 0
         result: true
+        check:
+          url: "https://example.com"
+          host: "example.com"
+          scheme: "https"
+          ip: "93.184.216.34"
+          ok: true
+          stage: "done"
+          error: null
+          http_code: 200
+          bytes: 1256
+          truncated: false
+          dns_ok: true
+          tcp_ok: true
+          tls_ok: true
+          http_ok: true
+          timings:
+            dns_ms: 12
+            tcp_ms: 24
+            tls_ms: 58
+            http_ms: 146
+            total_ms: 240
+
+    CheckDetails:
+      type: object
+      required:
+        [url, host, scheme, ip, ok, stage, error, http_code, bytes, truncated, dns_ok, tcp_ok, tls_ok, http_ok, timings]
+      properties:
+        url:
+          type: string
+        host:
+          type: string
+        scheme:
+          type: string
+          enum: ['', http, https]
+        ip:
+          type: string
+          nullable: true
+        ok:
+          type: boolean
+        stage:
+          type: string
+          enum: [invalid, dns, tcp, tls, http, done]
+          description: Failed stage, or done when a 2xx/3xx response was received
+        error:
+          type: string
+          nullable: true
+        http_code:
+          type: integer
+          nullable: true
+        bytes:
+          type: integer
+          minimum: 0
+        truncated:
+          type: boolean
+          description: Body reading was stopped at the byte limit
+        dns_ok:
+          type: boolean
+        tcp_ok:
+          type: boolean
+        tls_ok:
+          type: boolean
+          nullable: true
+          description: Null for plain HTTP URLs
+        http_ok:
+          type: boolean
+        timings:
+          $ref: '#/components/schemas/CheckTimings'
+      additionalProperties: false
+
+    CheckTimings:
+      type: object
+      required: [dns_ms, tcp_ms, tls_ms, http_ms, total_ms]
+      properties:
+        dns_ms:
+          type: integer
+          minimum: 0
+        tcp_ms:
+          type: integer
+          minimum: 0
+        tls_ms:
+          type: integer
+          nullable: true
+          minimum: 0
+        http_ms:
+          type: integer
+          minimum: 0
+        total_ms:
+          type: integer
+          minimum: 0
+      additionalProperties: false
 
     # -----------------------------
     # Errors
