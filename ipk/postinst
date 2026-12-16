@@ -1,11 +1,117 @@
 #!/bin/sh
 
-# Fix conflict with keenetic webdav server: https://github.com/Entware/entware-packages/pull/27
-sed -i -E "s/^PROCS=lighttpd$/PROCS=\/opt\/sbin\/lighttpd/" /opt/etc/init.d/S80lighttpd
+# web.mk substitutes ROOT_DIR below with /opt for Entware and an empty string for OpenWrt.
+ROOT_DIR="@ROOT_DIR@"
+WEB_CONF="$ROOT_DIR/etc/nfqws_web.conf"
+LIGHTTPD_CONF_DIR="$ROOT_DIR/etc/lighttpd/conf.d"
+LIGHTTPD_CONF="$LIGHTTPD_CONF_DIR/80-nfqws.conf"
+LIGHTTPD_TEMPLATE="$LIGHTTPD_CONF_DIR/80-nfqws.conf.template"
+DEFAULT_PORT=90
+WEB_PORT=$DEFAULT_PORT
 
-/opt/etc/init.d/S80lighttpd restart
+read_web_port() {
+  [ -f "$WEB_CONF" ] || return 1
 
-ip_addr=$(ip -f inet addr show dev br0 2>/dev/null | grep inet | sed -n 's/.*inet \([0-9.]\+\).*/\1/p')
-echo "NFQWS2 Web Interface installed: http://$ip_addr:90"
+  awk '
+    BEGIN { section = ""; found = 0 }
+    {
+      sub(/\r$/, "")
+    }
+    /^[[:space:]]*[;#]/ { next }
+    /^[[:space:]]*\[/ {
+      section = $0
+      sub(/^[[:space:]]*\[[[:space:]]*/, "", section)
+      sub(/[[:space:]]*\].*$/, "", section)
+      section = tolower(section)
+      next
+    }
+    section == "web" {
+      line = $0
+      sub(/^[[:space:]]*/, "", line)
+      if (line ~ /^[Pp][Oo][Rr][Tt][[:space:]]*=/) {
+        sub(/^[^=]*=[[:space:]]*/, "", line)
+        sub(/[[:space:]]*[;#].*$/, "", line)
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+        quote = "\""
+        single_quote = sprintf("%c", 39)
+        if ((substr(line, 1, 1) == quote && substr(line, length(line), 1) == quote) ||
+            (substr(line, 1, 1) == single_quote && substr(line, length(line), 1) == single_quote)) {
+          line = substr(line, 2, length(line) - 2)
+          gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+        }
+        print line
+        found = 1
+        exit
+      }
+    }
+    END { if (!found) exit 1 }
+  ' "$WEB_CONF"
+}
+
+normalize_port() {
+  _port=$1
+  case "$_port" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+
+  while [ "${_port#0}" != "$_port" ]; do
+    _port=${_port#0}
+  done
+
+  [ -n "$_port" ] || return 1
+  [ ${#_port} -le 5 ] || return 1
+  [ "$_port" -ge 1 ] && [ "$_port" -le 65535 ] || return 1
+  [ "$_port" -ne 8088 ] || return 1
+
+  printf '%s\n' "$_port"
+}
+
+configure_web_port() {
+  WEB_PORT=$DEFAULT_PORT
+
+  if configured_port=$(read_web_port); then
+    if normalized_port=$(normalize_port "$configured_port"); then
+      WEB_PORT=$normalized_port
+    else
+      echo "nfqws-keenetic-web: invalid [web] port '$configured_port' in $WEB_CONF, using $DEFAULT_PORT" >&2
+    fi
+  fi
+
+  if [ ! -f "$LIGHTTPD_TEMPLATE" ]; then
+    echo "nfqws-keenetic-web: template $LIGHTTPD_TEMPLATE not found, web port not configured" >&2
+    return 1
+  fi
+
+  mkdir -p "$LIGHTTPD_CONF_DIR"
+  tmp_conf="$LIGHTTPD_CONF.tmp"
+  if sed "s/@PORT@/$WEB_PORT/g" "$LIGHTTPD_TEMPLATE" > "$tmp_conf"; then
+    mv "$tmp_conf" "$LIGHTTPD_CONF"
+  else
+    rm -f "$tmp_conf"
+    echo "nfqws-keenetic-web: failed to generate $LIGHTTPD_CONF" >&2
+    return 1
+  fi
+}
+
+if [ "$ROOT_DIR" = "/opt" ]; then
+  # Fix conflict with keenetic webdav server: https://github.com/Entware/entware-packages/pull/27
+  sed -i -E "s/^PROCS=lighttpd$/PROCS=\/opt\/sbin\/lighttpd/" /opt/etc/init.d/S80lighttpd
+  INIT_SCRIPT="/opt/etc/init.d/S80lighttpd"
+  IFACE="br0"
+else
+  INIT_SCRIPT="/etc/init.d/lighttpd"
+  IFACE="br-lan"
+fi
+
+configure_web_port
+
+"$INIT_SCRIPT" restart
+
+ip_addr=$(ip -f inet addr show dev "$IFACE" 2>/dev/null | grep inet | sed -n 's/.*inet \([0-9.]\+\).*/\1/p')
+if [ -n "$ip_addr" ]; then
+  echo "NFQWS2 Web Interface installed: http://$ip_addr:$WEB_PORT"
+else
+  echo "NFQWS2 Web Interface installed: http://<router_ip>:$WEB_PORT"
+fi
 
 exit 0

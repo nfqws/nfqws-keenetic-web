@@ -21,11 +21,8 @@ _web-control:
 	echo "" >> out/$(BUILD_DIR)/control/control
 
 _web-scripts:
-	@if [[ "$(BUILD_DIR)" == "web-openwrt" ]]; then \
-	  cp ipk/postinst-openwrt out/$(BUILD_DIR)/control/postinst; \
-	else \
-		cp ipk/postinst out/$(BUILD_DIR)/control/postinst; \
-	fi
+	sed 's#@ROOT_DIR@#$(ROOT_DIR)#g' ipk/postinst > out/$(BUILD_DIR)/control/postinst
+	chmod 755 out/$(BUILD_DIR)/control/postinst
 
 # Entware opkg preserves the numeric IDs stored in the archives.
 _web-ipk: export TAR_OPTIONS := $(TAR_OPTIONS) --owner=0 --group=0 --numeric-owner
@@ -44,7 +41,7 @@ _web-ipk:
 	#sed -i -E "s#__VERSION__#v$(VERSION)#g" out/$(BUILD_DIR)/data$(ROOT_DIR)/share/www/nfqws/index.html
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
-	cp etc/lighttpd/conf.d/entware.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
+	cp etc/lighttpd/conf.d/entware.conf.template out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf.template
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
 	tar czvf out/$(BUILD_DIR)/data.tar.gz -C out/$(BUILD_DIR)/data .
 
@@ -63,7 +60,7 @@ _web-apk:
 	#sed -i -E "s#__VERSION__#v$(VERSION)#g" out/$(BUILD_DIR)/data$(ROOT_DIR)/www/nfqws/index.html
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
-	cp etc/lighttpd/conf.d/openwrt.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
+	cp etc/lighttpd/conf.d/openwrt.conf.template out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf.template
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
 
 web-entware:
