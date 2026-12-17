@@ -45,7 +45,6 @@ _web-ipk:
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
 	cp etc/lighttpd/conf.d/entware.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
-	cp etc/lighttpd/nfqws-port.php out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
 	tar czvf out/$(BUILD_DIR)/data.tar.gz -C out/$(BUILD_DIR)/data .
 
@@ -65,7 +64,6 @@ _web-apk:
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
 	cp etc/lighttpd/conf.d/openwrt.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
-	cp etc/lighttpd/nfqws-port.php out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
 
 web-entware:
