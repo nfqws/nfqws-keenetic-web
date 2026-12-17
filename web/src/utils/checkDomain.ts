@@ -134,7 +134,6 @@ const parseDomain = (value: string) => {
 
   domain = domain
     .replace(/^(https?:\/\/)/i, '')
-    .replace(/^www\./i, '')
     .split('#')[0]
     .trim()
     .split('/')[0]
@@ -154,7 +153,7 @@ export const parseListFile = (list: string) => {
   for (const line of lines) {
     const domain = parseDomain(line);
     if (domain) {
-      domains.add(domain);
+      domains.add(domain.replace(/^www\./i, ''));
     }
   }
 

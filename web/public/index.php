@@ -142,15 +142,18 @@ function checkUrlDiagnostics(string $url, int $limitKb = 50): array
     $curlError = '';
   }
 
-  $timeNamelookup = (float) ($info['time_namelookup'] ?? 0);
-  $timeConnect = (float) ($info['time_connect'] ?? 0);
-  $timeAppconnect = (float) ($info['time_appconnect'] ?? 0);
-  $timeStarttransfer = (float) ($info['time_starttransfer'] ?? 0);
+  $timeNamelookup = (float) ($info['namelookup_time'] ?? 0);
+  $timeConnect = (float) ($info['connect_time'] ?? 0);
+  // TLS time is only exposed via CURLINFO_APPCONNECT_TIME_T (microseconds).
+  $timeAppconnect = $isHttps
+    ? (float) curl_getinfo($ch, CURLINFO_APPCONNECT_TIME_T) / 1000000
+    : 0.0;
+  $timeStarttransfer = (float) ($info['starttransfer_time'] ?? 0);
   $dnsMs = (int) round($timeNamelookup * 1000);
   $connectMs = (int) round($timeConnect * 1000);
   $appconnectMs = (int) round($timeAppconnect * 1000);
   $starttransferMs = (int) round($timeStarttransfer * 1000);
-  $totalMs = (int) round((float) ($info['time_total'] ?? 0) * 1000);
+  $totalMs = (int) round((float) ($info['total_time'] ?? 0) * 1000);
 
   // cURL error codes that happen during the TLS handshake/certificate check.
   $tlsErrors = [35, 51, 53, 54, 58, 59, 60, 64, 66, 77, 80, 82, 83, 90, 91, 98];
