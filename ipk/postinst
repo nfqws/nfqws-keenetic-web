@@ -5,7 +5,6 @@ sed -i -E "s/^PROCS=lighttpd$/PROCS=\/opt\/sbin\/lighttpd/" /opt/etc/init.d/S80l
 
 /opt/etc/init.d/S80lighttpd restart
 
-ip_addr=$(ip -f inet addr show dev br0 2>/dev/null | grep inet | sed -n 's/.*inet \([0-9.]\+\).*/\1/p')
-echo "NFQWS2 Web Interface installed: http://${ip_addr:-<router_ip>}:8088/nfqws/"
+echo "NFQWS2 Web Interface installed"
 
 exit 0
