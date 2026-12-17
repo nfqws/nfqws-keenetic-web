@@ -1,1 +1,2 @@
 /opt/etc/nfqws_web.conf
+/opt/etc/lighttpd/conf.d/80-nfqws.conf
