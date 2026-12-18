@@ -44,8 +44,7 @@ _web-ipk:
 	#sed -i -E "s#__VERSION__#v$(VERSION)#g" out/$(BUILD_DIR)/data$(ROOT_DIR)/share/www/nfqws/index.html
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
-	cp etc/lighttpd/conf.d/entware.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
-	cp etc/lighttpd/nfqws-port.awk out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/
+	sed 's|@ROOT_DIR@|$(ROOT_DIR)|g' etc/lighttpd/80-nfqws.conf.in etc/lighttpd/conf.d/entware.conf > out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
 	tar czvf out/$(BUILD_DIR)/data.tar.gz -C out/$(BUILD_DIR)/data .
 
@@ -64,8 +63,7 @@ _web-apk:
 	#sed -i -E "s#__VERSION__#v$(VERSION)#g" out/$(BUILD_DIR)/data$(ROOT_DIR)/www/nfqws/index.html
 
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
-	cp etc/lighttpd/conf.d/openwrt.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
-	cp etc/lighttpd/nfqws-port.awk out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/
+	sed 's|@ROOT_DIR@|$(ROOT_DIR)|g' etc/lighttpd/80-nfqws.conf.in etc/lighttpd/conf.d/openwrt.conf > out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
 
 web-entware:
