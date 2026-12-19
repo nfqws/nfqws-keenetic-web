@@ -126,6 +126,8 @@ export const checkDomain = async (
   return { router, browser };
 };
 
+const domainPattern = /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
 const parseDomain = (value: string) => {
   let domain = value.trim();
   if (!domain || domain.startsWith('#') || domain.startsWith('//')) {
@@ -140,10 +142,17 @@ const parseDomain = (value: string) => {
     .split(':')[0]
     .trim();
 
-  if (domain && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(domain)) {
+  if (domain && domainPattern.test(domain)) {
     return domain;
   }
   return null;
+};
+
+// List files keep treating www.example.com and example.com as one host,
+// but only when stripping www. leaves a valid domain (www.com stays as is).
+const stripWww = (domain: string) => {
+  const stripped = domain.replace(/^www\./i, '');
+  return stripped !== domain && domainPattern.test(stripped) ? stripped : domain;
 };
 
 export const parseListFile = (list: string) => {
@@ -153,7 +162,7 @@ export const parseListFile = (list: string) => {
   for (const line of lines) {
     const domain = parseDomain(line);
     if (domain) {
-      domains.add(domain.replace(/^www\./i, ''));
+      domains.add(stripWww(domain));
     }
   }
 

@@ -57,7 +57,7 @@
     "source_custom": "Custom domains",
     "custom_label": "Domains to check",
     "custom_placeholder": "example.com\nanother.example",
-    "custom_helper": "One per line, or separated by comma/space. https://, www. and path are ignored.",
+    "custom_helper": "One per line, or separated by comma/space. https:// and path are ignored.",
     "custom_empty": "Enter at least one valid domain.",
     "router": "Router",
     "browser": "Browser",
