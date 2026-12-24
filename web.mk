@@ -43,6 +43,7 @@ _web-ipk:
 	cp -r web/dist/. out/$(BUILD_DIR)/data$(ROOT_DIR)/share/www/nfqws
 	#sed -i -E "s#__VERSION__#v$(VERSION)#g" out/$(BUILD_DIR)/data$(ROOT_DIR)/share/www/nfqws/index.html
 
+	install -Dm755 etc/lighttpd/nfqws-web-port out/$(BUILD_DIR)/data$(ROOT_DIR)/libexec/nfqws-web-port
 	mkdir -p out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d
 	cp etc/lighttpd/conf.d/entware.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/lighttpd/conf.d/80-nfqws.conf
 	cp etc/nfqws_web.conf out/$(BUILD_DIR)/data$(ROOT_DIR)/etc/nfqws_web.conf
