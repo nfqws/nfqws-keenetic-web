@@ -52,7 +52,17 @@
     "list": "List:",
     "total": "Total domains:",
     "available": "Available:",
-    "blocked": "Blocked:"
+    "blocked": "Blocked:",
+    "source_list": "List: {{name}}",
+    "source_custom": "Custom domains",
+    "custom_label": "Domains to check",
+    "custom_placeholder": "example.com\nanother.example",
+    "custom_helper": "One per line, or separated by comma/space. https:// and path are ignored.",
+    "custom_empty": "Enter at least one valid domain.",
+    "router": "Router",
+    "browser": "Browser",
+    "request_failed": "Request failed",
+    "error": "Error"
   },
   "create_file": {
     "title": "Create list",

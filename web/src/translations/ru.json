@@ -52,7 +52,17 @@
     "list": "Список:",
     "total": "Всего доменов:",
     "available": "Доступно:",
-    "blocked": "Заблокировано:"
+    "blocked": "Заблокировано:",
+    "source_list": "Список: {{name}}",
+    "source_custom": "Свои домены",
+    "custom_label": "Домены для проверки",
+    "custom_placeholder": "example.com\nanother.example",
+    "custom_helper": "По одному на строке или через запятую/пробел. https:// и путь игнорируются.",
+    "custom_empty": "Введите хотя бы один корректный домен.",
+    "router": "Роутер",
+    "browser": "Браузер",
+    "request_failed": "Не удалось выполнить запрос",
+    "error": "Ошибка"
   },
   "create_file": {
     "title": "Создание списка",
