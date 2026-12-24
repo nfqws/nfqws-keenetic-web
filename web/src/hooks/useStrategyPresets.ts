@@ -8,6 +8,10 @@ import {
 } from '@/utils/strategyPresets';
 
 export function useStrategyPresets(enabled: boolean) {
+  const { data: dependencies, isError: filesError } = API.listFiles(
+    'strategy',
+    enabled,
+  );
   const { data: opkgConfig, isPending: opkgPending } = API.fileContent(
     'nfqws2.conf-opkg',
     enabled,
@@ -32,11 +36,13 @@ export function useStrategyPresets(enabled: boolean) {
   const presets = catalog?.presets ?? [];
 
   return {
-    presets: enabled
-      ? defaultPreset
-        ? [defaultPreset, ...presets]
-        : presets
-      : undefined,
-    catalogError: enabled && catalogError,
+    files: dependencies?.files ?? [],
+    presets:
+      enabled && dependencies
+        ? defaultPreset
+          ? [defaultPreset, ...presets]
+          : presets
+        : undefined,
+    catalogError: enabled && (catalogError || filesError),
   };
 }

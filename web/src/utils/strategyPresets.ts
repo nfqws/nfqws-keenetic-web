@@ -1,4 +1,5 @@
 import { parseConfig, type NfqwsConfig } from './configParser';
+import { activeText, strategyBaseOptions } from './strategyOptions';
 
 export const strategyKeys = [
   'NFQWS_ARGS',
@@ -34,12 +35,6 @@ export const defaultStrategyPreset = (
     ) as StrategyPreset['args'],
   };
 };
-
-const activeText = (text: string) =>
-  text
-    .split('\n')
-    .filter((line) => !line.trimStart().startsWith('#'))
-    .join('\n');
 
 export const normalizeStrategy = (text: string) =>
   activeText(text).trim().replace(/\s+/g, ' ');
@@ -88,28 +83,18 @@ export const applyStrategyPreset = (
   preset: StrategyPreset,
 ): NfqwsConfig => {
   const next = { ...config, [key]: preset.args[key] };
-  const args = activeText(strategyKeys.map((field) => next[field]).join('\n'));
-  const usesBlob = (alias: string) =>
-    new RegExp(`(?:[=,#])${alias}(?=[: ,\\s]|$)`).test(args);
   const base = config.NFQWS_BASE_ARGS.split('\n');
-  for (const option of activeText(preset.base).split(/\s+/).filter(Boolean)) {
+  const existing = activeText(config.NFQWS_BASE_ARGS).split(/\s+/);
+  for (const option of strategyBaseOptions(preset.base, preset.args[key])) {
     if (
       option.startsWith('--fastpath-workaround=') &&
-      /(?:^|\s)--fastpath-workaround=/.test(activeText(base.join('\n')))
-    ) {
-      continue;
-    }
-    const alias = option.match(/^--blob=(\w+):/)?.[1];
-    if (
-      alias &&
-      (!usesBlob(alias) ||
-        activeText(base.join('\n'))
-          .split(/\s+/)
-          .some((arg) => arg.startsWith(`--blob=${alias}:`)))
+      existing.some((arg) => arg.startsWith('--fastpath-workaround='))
     )
       continue;
-    if (!base.some((line) => line.split(/\s+/).includes(option)))
-      base.push(option);
+    const alias = option.match(/^--blob=(\w+):/)?.[1];
+    if (alias && existing.some((arg) => arg.startsWith(`--blob=${alias}:`)))
+      continue;
+    if (!existing.includes(option)) base.push(option);
   }
   next.NFQWS_BASE_ARGS = base.join('\n');
   // Add only ports used by this section; keep the user's existing firewall coverage.

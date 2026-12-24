@@ -119,8 +119,8 @@ components:
           enum: [filenames]
         type:
           type: string
-          enum: ['conf', 'list', 'log', 'lua']
-          description: File type to read.
+          enum: ['conf', 'list', 'log', 'lua', 'strategy']
+          description: File type to list. The strategy group includes installed blobs and Lua scripts.
       additionalProperties: false
 
     FileContentRequest:

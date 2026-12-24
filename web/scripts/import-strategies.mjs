@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseConfig } from '../src/utils/configParser.ts';
+import { strategyBaseOptions } from '../src/utils/strategyOptions.ts';
 
 const source = resolve(process.argv[2]);
 const core = resolve(process.argv[3], 'etc/nfqws2/blobs');
@@ -56,14 +57,14 @@ for (const filename of readdirSync(`${source}/strategies/nfqws2`)
   const config = parseConfig(
     readFileSync(`${source}/strategies/nfqws2/${filename}`, 'utf8'),
   );
-  // Use the hostfakesplit implementation shipped with nfqws2 for ALT3 and ALT13.
-  config.NFQWS_BASE_ARGS = config.NFQWS_BASE_ARGS.trimStart()
-    .split('\n')
-    .filter(
-      (line) =>
-        line.trim() !== '--lua-init=@/opt/etc/nfqws2/lua/flowseal-compat.lua',
-    )
-    .join('\n');
+  // rndnaame/nfqws-menu#49: rtk_mmsk also references a missing, hyphenated copy.
+  if (filename === 'rtk_mmsk.conf') {
+    const exclude = '--ipset-exclude=/opt/etc/nfqws2/lists/ipset_exclude.list';
+    config.NFQWS_ARGS_CUSTOM = config.NFQWS_ARGS_CUSTOM.replace(
+      `${exclude}\n--ipset-exclude=/opt/etc/nfqws2/lists/ipset-exclude.list`,
+      exclude,
+    );
+  }
   for (const key of fields) {
     config[key] = config[key]
       .trimStart()
@@ -84,25 +85,41 @@ for (const filename of readdirSync(`${source}/strategies/nfqws2`)
     args: Object.fromEntries(fields.map((key) => [key, config[key]])),
   };
   const aliases = new Map();
-  preset.base = [
-    ...new Set(
-      preset.base.split('\n').map((line) =>
-        line.replace(
-          /--blob=(\w+):@\/opt\/etc\/nfqws2\/blobs\/([\w.-]+)/g,
-          (_, alias, filename) => {
-            const file = coreBlobs.get(
-              digest(readFileSync(join(source, 'strategies/blobs', filename))),
-            );
-            if (!file)
-              throw new Error(`${filename}: missing from nfqws2-keenetic`);
-            const name = file.slice(0, -4);
-            aliases.set(alias, name);
-            return `--blob=${name}:@/opt/etc/nfqws2/blobs/${file}`;
-          },
-        ),
-      ),
-    ),
-  ].join('\n');
+  const options = strategyBaseOptions(
+    preset.base,
+    Object.values(preset.args).join('\n'),
+  );
+  const base = new Set();
+  for (const option of options) {
+    // Older presets can use the native hostfakesplit implementation.
+    if (option === '--lua-init=@/opt/etc/nfqws2/lua/flowseal-compat.lua')
+      continue;
+    // EXP only uses zero256 in a commented-out game profile.
+    if (option === '--lua-init=zero256=string.rep(string.char(0),256)')
+      continue;
+    // Different presets use the same zero4 alias for different byte sequences.
+    const inline = option.match(/^--blob=(\w+):(0x[\da-f]+)$/i);
+    if (inline) {
+      aliases.set(inline[1], inline[2]);
+      continue;
+    }
+    const blob = option.match(
+      /^--blob=(\w+):@\/opt\/etc\/nfqws2\/blobs\/([\w.-]+)$/,
+    );
+    if (!blob) {
+      base.add(option);
+      continue;
+    }
+    const [, alias, filename] = blob;
+    const file = coreBlobs.get(
+      digest(readFileSync(join(source, 'strategies/blobs', filename))),
+    );
+    if (!file) throw new Error(`${filename}: missing from nfqws2-keenetic`);
+    const name = file.slice(0, -4);
+    aliases.set(alias, name);
+    base.add(`--blob=${name}:@/opt/etc/nfqws2/blobs/${file}`);
+  }
+  preset.base = [...base].join('\n');
   for (const key of fields) {
     preset.args[key] = preset.args[key].replace(
       /((?:blob|seqovl_pattern|pattern|seqovl)=)([^:\s]+)/g,

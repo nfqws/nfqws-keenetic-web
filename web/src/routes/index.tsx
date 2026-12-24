@@ -59,7 +59,7 @@ function RouteComponent() {
   const { auth } = useAppStore();
   const { data: originalConfig, isPending } = API.fileContent(confFile, auth);
   const { setNeedSave, needSave, setOnSave } = useAppStore();
-  const { presets, catalogError } = useStrategyPresets(
+  const { presets, files, catalogError } = useStrategyPresets(
     supportsPresets && auth === true,
   );
   const { t } = useTranslation();
@@ -233,6 +233,7 @@ function RouteComponent() {
               label={t(`form.${key}`)}
               value={form[key]}
               presets={presets}
+              files={files}
               onChange={changeHandler(key)}
               onSelect={(preset) =>
                 updateForm(applyStrategyPreset(form, key, preset))

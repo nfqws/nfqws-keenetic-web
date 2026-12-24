@@ -65,10 +65,11 @@ export const API = {
     return queryClient.invalidateQueries({ queryKey: key });
   },
 
-  listFiles: (type?: FilenamesRequest['type']) =>
-    apiClient.indexPhp.postIndexCmd.useQuery({
-      body: { cmd: 'filenames', type },
-    }) as UseQueryResult<FilenamesResponse, OperationError<ApiError>>,
+  listFiles: (type?: FilenamesRequest['type'], enabled = true) =>
+    apiClient.indexPhp.postIndexCmd.useQuery(
+      { body: { cmd: 'filenames', type } },
+      { enabled },
+    ) as UseQueryResult<FilenamesResponse, OperationError<ApiError>>,
 
   invalidateListFiles: async () => {
     const key = apiClient.indexPhp.postIndexCmd.getQueryKey({

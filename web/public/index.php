@@ -210,7 +210,13 @@ function getFiles(string $type = null): array
     $result = array_merge($result, $baseLogs);
   }
 
-  if (NFQWS2 && (empty($type) || $type == 'lua')) {
+  if (NFQWS2 && $type === 'strategy') {
+    // Blobs are dependencies, not editable files in the file browser.
+    $blobs = array_filter(glob(ROOT_DIR . CONF_DIR . '/blobs/*.bin'), 'is_file');
+    $result = array_map('basename', $blobs);
+  }
+
+  if (NFQWS2 && (empty($type) || $type === 'lua' || $type === 'strategy')) {
     // GLOB_BRACE is unsupported in openwrt
     $luas = array_filter(glob(ROOT_DIR . LUA_DIR . '/*'), function ($file) {
       return is_file($file) && preg_match('/\.(lua|lua\.gz)$/i', $file);

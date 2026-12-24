@@ -4,6 +4,7 @@ import { FormEditor } from '@/components/FormEditor';
 
 import { useTranslation } from '@/hooks/useTranslation';
 
+import { strategyBaseOptions } from '@/utils/strategyOptions';
 import {
   normalizeStrategy,
   type StrategyKey,
@@ -15,6 +16,7 @@ export const StrategyEditor = ({
   label,
   value,
   presets,
+  files,
   onChange,
   onSelect,
 }: {
@@ -22,6 +24,7 @@ export const StrategyEditor = ({
   label: string;
   value: string;
   presets?: StrategyPreset[];
+  files: string[];
   onChange: (value: string) => void;
   onSelect: (preset: StrategyPreset) => void;
 }) => {
@@ -70,15 +73,25 @@ export const StrategyEditor = ({
               {t('form.strategy_default')}
             </MenuItem>
           )}
-          {[...groups.values()].map(({ preset, names }) => (
-            <MenuItem
-              key={preset.id}
-              value={preset.id}
-              sx={{ whiteSpace: 'normal' }}
-            >
-              {names.join(', ')}
-            </MenuItem>
-          ))}
+          {[...groups.values()].map(({ preset, names }) => {
+            const missing = strategyBaseOptions(preset.base, preset.args[field])
+              .map(
+                (option) => option.match(/@.*\/([\w.-]+\.(?:bin|lua))$/)?.[1],
+              )
+              .filter((name) => name && !files.includes(name));
+            return (
+              <MenuItem
+                key={preset.id}
+                value={preset.id}
+                disabled={missing.length > 0}
+                sx={{ whiteSpace: 'normal' }}
+              >
+                {names.join(', ')}
+                {missing.length > 0 &&
+                  t('form.strategy_missing', { files: missing.join(', ') })}
+              </MenuItem>
+            );
+          })}
         </TextField>
       )}
       <FormEditor label={label} value={value} onChange={onChange} />
